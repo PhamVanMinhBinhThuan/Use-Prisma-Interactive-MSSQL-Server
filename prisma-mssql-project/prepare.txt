@@ -1,0 +1,118 @@
+1. Quan hệ One-to-Many (1-n): User & Post
+Định nghĩa: Một User (Tác giả) có thể viết nhiều Post (Bài viết).
+
+const eagerLoading = await prisma.user.findUnique({
+    where: { email: 'admin@example.com' },
+    include: {
+        posts: true, // Lấy luôn danh sách bài viết của User này
+    },
+});
+
+2. Quan hệ Many-to-Many (n-n): Post & Tag
+Định nghĩa: Một Post có nhiều Tag, một Tag gắn trên nhiều Post. 
+Trong bài này, quan hệ được thực hiện thông qua bảng trung gian PostTag.
+==> Quan hệ 1: Một bài viết (Post) có thể xuất hiện nhiều lần trong bảng trung gian PostTag
+==> Quan hệ 2: Một thẻ (Tag) cũng có thể xuất hiện nhiều lần trong bảng trung gian PostTag
+==> Kết luận: Vì vậy, bảng PostTag đóng vai trò là cầu nối. 
+
+console.log(`\n3. Tìm tất cả bài viết có tag là 'CongNghe'...`);
+
+const postsWithPrisma = await prisma.post.findMany({
+    where: {
+        tags: { 
+            some: { 
+                tag: { 
+                    name: 'CongNghe' 
+                }
+            }
+        }
+    },
+});
+
+3. Inner Join (Join), Left Join, Right Join
+*** Inner Join
+  const innerJoin = await prisma.user.findMany({
+    where: {
+        // id: 1,
+      posts: {
+        some: {}, 
+      },
+    },
+    include: {
+      posts: true,
+    },
+  });
+
+  console.log(`7. Inner Join:`, JSON.stringify(innerJoin, null, 2));
+
+*** Left Join
+const newUser = await prisma.user.create({
+            data: {
+                email: 'nhanvien@example.com', 
+                name: 'Nguyễn Văn A',
+                phone: '0912345678', 
+                roleId: 1, 
+            },
+        });
+
+console.log('Đã tạo thành công User:', newUser);
+
+*** Right Join (Bản chất là Left Join)
+
+4. Tổng số user
+// Bài toán: Đếm tổng số User đang có trong hệ thống
+    const totalUsers = await prisma.user.count();
+    console.log(`1. Tổng số User: ${totalUsers}`);
+
+5. Group by
+    console.log(`\n5. Thống kê số lượng User theo Role (roleId):`);
+
+    const usersByRole = await prisma.user.groupBy({
+        by: ['roleId'], // Gom nhóm theo Role ID
+        _count: {
+            _all: true, // Đếm tổng số user trong mỗi nhóm role
+        },
+        orderBy: {
+            roleId: 'asc' // Sắp xếp theo ID role tăng dần
+        }
+    });
+
+    // Hiển thị kết quả
+    console.log(usersByRole);
+
+6. SELECT ĐƠN GIẢN
+    // Lấy toàn bộ danh sách User bằng câu lệnh SQL thuần.
+    // Lưu ý: Phải dùng [User] vì 'User' là từ khóa của SQL Server.
+    // =======================================================
+    console.log(`\n1. Lấy tất cả User (SELECT * FROM [User]):`);
+    
+    const allUsers = await prisma.$queryRaw`SELECT * FROM [User]`;
+    console.log(allUsers);
+
+7. Transcation
+    console.log(`--- DEMO TRANSACTION ĐƠN GIẢN ---`);
+
+    try {
+        // TRANSACTION: Nhét tất cả lệnh muốn chạy cùng nhau vào một mảng []
+        // Nguyên tắc: Cùng sống hoặc cùng chết.
+        
+        const result = await prisma.$transaction([
+            // Lệnh 1: Đổi tên User có ID = 1
+            prisma.user.update({
+                where: { id: 1 },
+                data: { name: 'Tên Mới Của User 1' }
+            }),
+
+            // Lệnh 2: Đổi tên User có ID = 9999 (ID này không tồn tại -> Gây Lỗi)
+            prisma.user.update({
+                where: { id: 9999 }, 
+                data: { name: 'Tên Mới Của User 9999' }
+            })
+        ]);
+
+        console.log('✅ Giao dịch thành công!', result);
+
+    } catch (error) {
+        console.log('❌ Giao dịch thất bại! Tất cả thay đổi (kể cả Lệnh 1) đã bị hủy bỏ.');
+        // console.error(error.message); // Xem chi tiết lỗi nếu cần
+    }

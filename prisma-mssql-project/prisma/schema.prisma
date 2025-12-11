@@ -1,0 +1,80 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma/client"
+}
+
+// Cấu hình Nguồn Dữ liệu (SQL Server)
+datasource db {
+  provider = "sqlserver"
+}
+
+// Model Vai Trò Người Dùng (Lookup Table)
+model Role {
+  id          Int     @id @default(autoincrement())
+  name        String  @unique // Các giá trị vai trò: "ADMIN", "USER"
+  description String?
+
+  // Quan hệ: One-to-Many. Một Role có thể có nhiều User.
+  users       User[]
+}
+
+// Model Người Dùng
+model User {
+  id        Int     @id @default(autoincrement())
+  email     String  @unique // Trường bắt buộc và duy nhất
+  name      String?
+  phone     String @db.NVarChar(15)
+  // Quan hệ One-to-Many với Role (Khóa Ngoại)
+  roleId    Int
+  role      Role    @relation(fields: [roleId], references: [id])
+
+  // Quan hệ One-to-Many với Post (User là Tác giả)
+  posts     Post[]
+}
+
+// Model Bài Viết
+model Post {
+  id          Int       @id @default(autoincrement())
+  title       String
+  // Kiểu dữ liệu cụ thể cho SQL Server, giới hạn 500 ký tự
+  content     String?   @db.NVarChar(500) 
+  published   Boolean   @default(false)
+
+  // Khóa ngoại: Liên kết đến User (Tác giả)
+  authorId    Int
+  author      User      @relation(fields: [authorId], references: [id])
+
+  // Quan hệ Many-to-Many thông qua bảng liên kết PostTag
+  tags        PostTag[]
+}
+
+// Model Thẻ/Nhãn (Tag)
+model Tag {
+  id    Int       @id @default(autoincrement())
+  name  String    @unique
+
+  // Quan hệ Many-to-Many thông qua bảng liên kết PostTag
+  posts PostTag[]
+}
+
+// Model Bảng Liên Kết Rõ Ràng (Explicit Join Table) cho Many-to-Many
+// Liên kết một Post với nhiều Tag và một Tag với nhiều Post.
+model PostTag {
+  postId Int
+  post   Post @relation(fields: [postId], references: [id])
+
+  tagId  Int
+  tag    Tag  @relation(fields: [tagId], references: [id])
+
+  // Định nghĩa Khóa Chính Tổng Hợp (Composite Primary Key)
+  @@id([postId, tagId])
+  // PostTag là tên bảng cụ thể trong cơ sở dữ liệu
+  // (có thể đặt tùy ý nhưng nên cùng tên với Model)
+  @@map("PostTag") 
+}
